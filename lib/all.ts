@@ -27,14 +27,12 @@ import { trap } from "./trap.ts";
  * @returns the list of values that the operations evaluate to, in the order they were given
  * @since 3.0
  */
-export function* all<
-  Operations extends readonly Operation<unknown, unknown>[] | [],
->(
-  ops: Operations,
-): Operation<All<Operations>, RequirementsOf<Operations[number]>> {
+export function* all<T extends readonly Operation<unknown, unknown>[] | []>(
+  ops: T,
+): Operation<All<T>, RequirementsOf<T[number]>> {
   let tasks: Task<unknown>[] = [];
   try {
-    return yield* trap(function* (): Operation<All<Operations>> {
+    return yield* trap(function* (): Operation<All<T>> {
       for (let operation of ops) {
         let member = () => operation;
         tasks.push(yield* spawn(member));
@@ -44,7 +42,7 @@ export function* all<
         let result = yield* task;
         results.push(result);
       }
-      return results as All<Operations>;
+      return results as All<T>;
     });
   } catch (error) {
     for (let task of tasks) {
@@ -60,6 +58,6 @@ export function* all<
  * will have a type of `Operation<[void, Request]>`
  */
 
-type All<T extends readonly Operation<unknown, unknown>[] | []> = {
+type All<T extends readonly Operation<unknown>[] | []> = {
   -readonly [P in keyof T]: Yielded<T[P]>;
 };

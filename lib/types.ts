@@ -206,23 +206,8 @@ export interface Subscription<T, TDone> {
  */
 export type Stream<T, TReturn> = Operation<Subscription<T, TReturn>>;
 
-/**
- * `Context` defines a value which is in effect for a given scope which is an
- * (action, resource, call, or spawn).
- *
- * Unless a context value is defined for a particular scope, it will inherit
- * its value from its parent scope.
- *
- * @example
- * ```ts
- * let User = createContext<string>("user");
- * yield* User.set("alice");
- * console.log(yield* User.expect()); // "alice"
- * ```
- * @since 3.0
- */
 export interface ValueBinding<Value, Name extends string> {
-  readonly context: Context<Value, Name>;
+  readonly context: TypedContext<Value, Name>;
   readonly value: Value;
 }
 
@@ -231,7 +216,7 @@ export interface OperationBinding<
   Name extends string,
   Provider extends Operation<Value, unknown>,
 > {
-  readonly context: Context<Value, Name>;
+  readonly context: TypedContext<Value, Name>;
   readonly operation: Provider;
 }
 
@@ -254,22 +239,86 @@ export type RequirementsOf<T> = T extends Iterable<infer TEffect>
   ? EffectRequirements<TEffect>
   : never;
 
-/** @ignore */
-export interface ContextKey<T> {
+/**
+ * `Context` defines a value which is in effect for a given scope which is an
+ * (action, resource, call, or spawn).
+ *
+ * Unless a context value is defined for a particular scope, it will inherit
+ * its value from its parent scope.
+ *
+ * @example
+ * ```ts
+ * let User = createContext<string>("user");
+ * yield* User.set("alice");
+ * console.log(yield* User.expect()); // "alice"
+ * ```
+ * @since 3.0
+ */
+export interface Context<T> {
+  /**
+   * A unique identifier for this context.
+   */
   name: string;
+  /**
+   * The value returned by this context when it is not present on a scop.e
+   */
   defaultValue?: T;
-  get(): Operation<T | undefined, any>;
-  set(value: T): Operation<T, any>;
-  expect(): Operation<T, any>;
-  delete(): Operation<boolean, any>;
+
+  /**
+   * Read the current value of this context if it exists.
+   *
+   * @returns an operation that yields the current value if it exists, or undefined otherwise.
+   * @see {@link Scope#get} for reading a context value outside of a running operation
+   */
+  get(): Operation<T | undefined>;
+
+  /**
+   * Set the value of a context on the current scope. It will not effect the value of its
+   * containing scope and will only be visible by this scope and its children.
+   *
+   * @returns an operation yielding the value being set
+   * @see {@link Scope#set} for setting a context value outside of a running operation
+   */
+  set(value: T): Operation<T>;
+
+  /**
+   * Read the current value of the context or fail if it does not exist
+   *
+   * @returns an operation that yields the context value
+   * @see {@link Scope#expect} for reading a required context value outside of a running operation
+   */
+  expect(): Operation<T>;
+
+  /**
+   * Remove a context value from the current scope. This will only effect the current scope and
+   * not its parent value.
+   *
+   * @returns true if the value existed uniquely on this scope.
+   */
+  delete(): Operation<boolean>;
+
+  /**
+   * Evaluate an operation using `value` for the context. Once the operation is completed, the context
+   * will be reverted to its original value, or removed if it was not present originally.
+   *
+   * @example
+   * ```ts
+   * let user = yield* login();
+   * yield* UserContext.with(user, function*() {
+   *   //do stuff
+   * })
+   * ```
+   *
+   * @returns the result of evaluating the operation.
+   */
   with<R>(value: T, operation: (value: T) => Operation<R>): Operation<R>;
 }
 
-export interface Context<
+export interface TypedContext<
   T,
   Name extends string = string,
   HasDefault extends boolean = false,
-> extends ContextKey<T> {
+> extends Context<T> {
   /**
    * Read the current value of this context if it exists.
    *
@@ -386,7 +435,7 @@ export interface Scope {
    * @param context - the context to get
    * @returns the value of that context in this scope if it exists
    */
-  get<T>(context: ContextKey<T>): T | undefined;
+  get<T>(context: Context<T>): T | undefined;
 
   /**
    * Set the value of a {@link Context} from outside of an operation
@@ -395,7 +444,7 @@ export interface Scope {
    * @param value - the value to set for this context
    * @returns - the value that was set
    */
-  set<T>(context: ContextKey<T>, value: T): T;
+  set<T>(context: Context<T>, value: T): T;
 
   /**
    * Get a {@link Context} value from outside of an operation, and throw
@@ -404,21 +453,21 @@ export interface Scope {
    * @param context - the context to get
    * @returns the value of that context in this scope if it exists
    */
-  expect<T>(context: ContextKey<T>): T;
+  expect<T>(context: Context<T>): T;
 
   /**
    * Remove a {@link Context} value from this scope.
    *
    * @param context - the context to delete
    */
-  delete<T>(context: ContextKey<T>): boolean;
+  delete<T>(context: Context<T>): boolean;
 
   /**
    * Check if scope has its own unique value for `context`.
    *
    * @returns `true` if scope has its own context, `false` if context is not present, or inherited from its parent.
    */
-  hasOwn<T>(context: ContextKey<T>): boolean;
+  hasOwn<T>(context: Context<T>): boolean;
 
   /**
    * Enhance an {@link Api} within this scope by surrounding it with

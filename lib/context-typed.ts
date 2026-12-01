@@ -1,10 +1,10 @@
 import { createContext as createCoreContext } from "./context.ts";
 import { scoped } from "./scoped.ts";
 import type {
-  Context,
   ContextBinding,
   Operation,
   RequirementsOf,
+  TypedContext,
   Yielded,
 } from "./types.ts";
 
@@ -14,15 +14,15 @@ import type {
  */
 export function createContext<Value, const Name extends string = string>(
   name: Name,
-): Context<Value, Name, false>;
+): TypedContext<Value, Name, false>;
 export function createContext<Value, const Name extends string = string>(
   name: Name,
   defaultValue: Value,
-): Context<Value, Name, true>;
+): TypedContext<Value, Name, true>;
 export function createContext<Value, const Name extends string = string>(
   name: Name,
   defaultValue?: Value,
-): Context<Value, Name, boolean> {
+): TypedContext<Value, Name, boolean> {
   let core = arguments.length === 1
     ? createCoreContext<Value>(name)
     : createCoreContext<Value>(name, defaultValue as Value);

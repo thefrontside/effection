@@ -1,4 +1,4 @@
-import type { ContextKey, Effect, Operation, Scope } from "./types.ts";
+import type { Context, Effect, Operation, Scope } from "./types.ts";
 import { Ok } from "./result.ts";
 import { Do } from "./do.ts";
 
@@ -22,15 +22,11 @@ import { Do } from "./do.ts";
  * @returns the new context
  * @since 3.0
  */
-interface CoreContext<T> extends ContextKey<T> {
-  with<R>(value: T, operation: (value: T) => Operation<R>): Operation<R>;
-}
-
 export function createContext<T>(
   name: string,
   defaultValue?: T,
-): ContextKey<T> {
-  let context: CoreContext<T> = {
+): Context<T> {
+  let context: Context<T> = {
     name,
     defaultValue,
     get: () => Do(Get(context)),
@@ -56,16 +52,16 @@ export function createContext<T>(
 }
 
 // private effects for efficiency.
-const Get = <T>(context: CoreContext<T>) =>
+const Get = <T>(context: Context<T>) =>
   UseScope((scope) => scope.get(context), `get(${context.name})`);
-const Set = <T>(context: CoreContext<T>, value: T) =>
+const Set = <T>(context: Context<T>, value: T) =>
   UseScope(
     (scope) => scope.set(context, value),
     `set(${context.name}, ${value})`,
   );
-const Expect = <T>(context: CoreContext<T>) =>
+const Expect = <T>(context: Context<T>) =>
   UseScope((scope) => scope.expect(context), `expect(${context.name})`);
-const Delete = <T>(context: CoreContext<T>) =>
+const Delete = <T>(context: Context<T>) =>
   UseScope((scope) => scope.delete(context), `delete(${context.name})`);
 
 function UseScope<T>(fn: (scope: Scope) => T, description: string): Effect<T> {

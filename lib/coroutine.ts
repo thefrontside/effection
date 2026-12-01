@@ -3,7 +3,7 @@ import { Err, Ok, unbox } from "./result.ts";
 import type { Coroutine, Effect, Operation, Scope } from "./types.ts";
 import type { Maybe } from "./maybe.ts";
 import type { Result } from "./result.ts";
-import { createContext } from "./context.ts";
+import { createContext } from "./context-internal.ts";
 import { createFuture } from "./future.ts";
 
 export type StepType = "next" | "return" | "throw" | "drop";

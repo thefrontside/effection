@@ -1,4 +1,4 @@
-import { createContext } from "./context.ts";
+import { createContext } from "./context-internal.ts";
 import type { Coroutine, Scope } from "./types.ts";
 
 export const Routine = createContext<Coroutine<unknown>>(

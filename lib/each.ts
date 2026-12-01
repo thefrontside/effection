@@ -1,6 +1,6 @@
 import { spawn } from "./spawn.ts";
 import { constant } from "./constant.ts";
-import { createContext } from "./context.ts";
+import { createContext } from "./context-internal.ts";
 import { useScope } from "./scope.ts";
 import type { Operation, Stream, Subscription } from "./types.ts";
 import { withResolvers } from "./with-resolvers.ts";

@@ -1,4 +1,4 @@
-import type { Operation, Task, Yielded } from "./types.ts";
+import type { Operation, RequirementsOf, Task, Yielded } from "./types.ts";
 import { spawn } from "./spawn.ts";
 import { trap } from "./trap.ts";
 
@@ -27,7 +27,7 @@ import { trap } from "./trap.ts";
  * @returns the list of values that the operations evaluate to, in the order they were given
  * @since 3.0
  */
-export function* all<T extends readonly Operation<unknown>[] | []>(
+function* allCore<T extends readonly Operation<unknown>[] | []>(
   ops: T,
 ): Operation<All<T>> {
   let tasks: Task<unknown>[] = [];
@@ -50,6 +50,17 @@ export function* all<T extends readonly Operation<unknown>[] | []>(
     }
     throw error;
   }
+}
+
+export function all<
+  Operations extends readonly Operation<unknown, unknown>[] | [],
+>(
+  operations: Operations,
+): Operation<All<Operations>, RequirementsOf<Operations[number]>> {
+  return allCore(operations) as Operation<
+    All<Operations>,
+    RequirementsOf<Operations[number]>
+  >;
 }
 
 /**

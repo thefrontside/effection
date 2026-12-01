@@ -4,8 +4,8 @@ import { describe, expectType, it } from "./suite.ts";
 
 type StableExports = typeof import("../mod.ts");
 type Assert<T extends true> = T;
-type ProvideIsExperimentalOnly = Assert<
-  "provide" extends keyof StableExports ? false : true
+type ProvideIsStable = Assert<
+  "provide" extends keyof StableExports ? true : false
 >;
 
 describe("typed context operations", () => {

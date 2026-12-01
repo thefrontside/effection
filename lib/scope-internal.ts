@@ -5,7 +5,7 @@ import { createFuture } from "./future.ts";
 import { Err, Ok, unbox } from "./result.ts";
 import { createTask } from "./task.ts";
 
-import type { Context, Operation, Scope, Task } from "./types.ts";
+import type { ContextKey, Operation, Scope, Task } from "./types.ts";
 
 const api = effection.Scope;
 
@@ -44,13 +44,13 @@ export function buildScopeInternal(
   let scope: ScopeInternal = Object.create({
     [Symbol.toStringTag]: "Scope",
     contexts,
-    get<T>(context: Context<T>): T | undefined {
+    get<T>(context: ContextKey<T>): T | undefined {
       return (contexts[context.name] ?? context.defaultValue) as T | undefined;
     },
-    set<T>(context: Context<T>, value: T): T {
+    set<T>(context: ContextKey<T>, value: T): T {
       return api.invoke(scope, "set", [scope, context, value]) as T;
     },
-    expect<T>(context: Context<T>): T {
+    expect<T>(context: ContextKey<T>): T {
       let value = scope.get(context);
       if (typeof value === "undefined") {
         let error = new Error(context.name);
@@ -59,10 +59,10 @@ export function buildScopeInternal(
       }
       return value;
     },
-    delete<T>(context: Context<T>): boolean {
+    delete<T>(context: ContextKey<T>): boolean {
       return api.invoke(scope, "delete", [scope, context]);
     },
-    hasOwn<T>(context: Context<T>): boolean {
+    hasOwn<T>(context: ContextKey<T>): boolean {
       return !!Reflect.getOwnPropertyDescriptor(contexts, context.name);
     },
     run<T>(operation: () => Operation<T>): Task<T> {

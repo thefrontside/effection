@@ -1,5 +1,5 @@
 import { suspend } from "./suspend.ts";
-import type { Operation } from "./types.ts";
+import type { Operation, Provide, RequirementsOf } from "./types.ts";
 import { createTask } from "./task.ts";
 import type { ScopeInternal } from "./scope-internal.ts";
 import { trap } from "./trap.ts";
@@ -44,7 +44,7 @@ import { useScope } from "./scope.ts";
  * @returns an operation yielding the resource
  * @since 3.0
  */
-export function resource<T>(
+function resourceCore<T>(
   op: (provide: Provide<T>) => Operation<void>,
 ): Operation<T> {
   return {
@@ -56,6 +56,9 @@ export function resource<T>(
         yield* suspend();
       }
 
+      let provideValue: Provide<T> = (value) =>
+        provide(value) as Operation<void, never>;
+
       let caller = yield* useScope();
 
       // establishing a control boundary lets us catch errors in
@@ -63,7 +66,7 @@ export function resource<T>(
       return yield* trap<T>(function* () {
         createTask<void>({
           owner: caller as ScopeInternal,
-          operation: () => op(provide),
+          operation: () => op(provideValue),
           prioritize: true,
         });
 
@@ -73,13 +76,18 @@ export function resource<T>(
   };
 }
 
+export function resource<
+  Value,
+  Body extends Operation<void, unknown> = Operation<void>,
+>(
+  operation: (provide: Provide<Value>) => Body,
+): Operation<Value, RequirementsOf<Body>> {
+  return resourceCore(operation) as Operation<
+    Value,
+    RequirementsOf<Body>
+  >;
+}
+
 /**
  * @since 3.0
  */
-export interface Provide<T> {
-  /**
-   * Provide `value` to the calling operation as a resource.
-   * @returns an operation that suspends the resource operation until the caller is completed.
-   */
-  (value: T): Operation<void>;
-}

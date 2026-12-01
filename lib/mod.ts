@@ -27,15 +27,3 @@ export * from "./async.ts";
 export * from "./scoped.ts";
 export * from "./until.ts";
 export * from "./using.ts";
-export * from "./typed-context.ts";
-export {
-  all,
-  type Context,
-  createContext,
-  type Effect,
-  type Operation,
-  type Provide,
-  resource,
-  scoped,
-  type Yielded,
-} from "./typed-context.ts";

@@ -1,0 +1,85 @@
+import type { ContextKey, Effect, Operation, Scope } from "./types.ts";
+import { Ok } from "./result.ts";
+import { Do } from "./do.ts";
+
+/**
+ * Create a new {@link Context}
+ *
+ * @example
+ * ```ts
+ * import { createContext, main } from "effection";
+ *
+ * const YourContext = createContext<string>("context-id");
+ *
+ * await main(function* () {
+ *   yield* YourContext.with("abc-123", function* () {
+ *     console.log(yield* YourContext.expect()); // "abc-123"
+ *   });
+ * });
+ * ```
+ *
+ * @param name - the unique name to give this context.
+ * @returns the new context
+ * @since 3.0
+ */
+interface CoreContext<T> extends ContextKey<T> {
+  get(): Operation<T | undefined>;
+  set(value: T): Operation<T>;
+  expect(): Operation<T>;
+  delete(): Operation<boolean>;
+  with<R>(value: T, operation: (value: T) => Operation<R>): Operation<R>;
+}
+
+export function createContext<T>(
+  name: string,
+  defaultValue?: T,
+): CoreContext<T> {
+  let context: CoreContext<T> = {
+    name,
+    defaultValue,
+    get: () => Do(Get(context)),
+    set: (value) => Do(Set(context, value)),
+    expect: () => Do(Expect(context)),
+    delete: () => Do(Delete(context)),
+    *with<R>(value: T, operation: (value: T) => Operation<R>): Operation<R> {
+      let scope = yield* Do(UseScope((scope) => scope, "useScope()"));
+      let original = scope.hasOwn(context) ? scope.get(context) : undefined;
+      try {
+        return yield* operation(scope.set(context, value));
+      } finally {
+        if (typeof original === "undefined") {
+          scope.delete(context);
+        } else {
+          scope.set(context, original);
+        }
+      }
+    },
+  };
+
+  return context;
+}
+
+// private effects for efficiency.
+const Get = <T>(context: CoreContext<T>) =>
+  UseScope((scope) => scope.get(context), `get(${context.name})`);
+const Set = <T>(context: CoreContext<T>, value: T) =>
+  UseScope(
+    (scope) => scope.set(context, value),
+    `set(${context.name}, ${value})`,
+  );
+const Expect = <T>(context: CoreContext<T>) =>
+  UseScope((scope) => scope.expect(context), `expect(${context.name})`);
+const Delete = <T>(context: CoreContext<T>) =>
+  UseScope((scope) => scope.delete(context), `delete(${context.name})`);
+
+function UseScope<T>(fn: (scope: Scope) => T, description: string): Effect<T> {
+  return {
+    description,
+    enter: (resolve, { scope }) => {
+      resolve(Ok(fn(scope)));
+      return (resolve) => {
+        resolve(Ok());
+      };
+    },
+  };
+}

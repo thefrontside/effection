@@ -2,7 +2,7 @@ import type { Stream, Subscription } from "./types.ts";
 
 import { createQueue, type Queue } from "./queue.ts";
 import { resource } from "./resource.ts";
-import { createContext } from "./context.ts";
+import { createContext } from "./context-internal.ts";
 import type { Context } from "./types.ts";
 
 /**
@@ -86,7 +86,7 @@ export interface Signal<T, TClose> extends Stream<T, TClose> {
 export const SignalQueueFactory: Context<typeof createQueue> = createContext(
   "Signal.createQueue",
   createQueue,
-);
+) as unknown as Context<typeof createQueue>;
 
 /**
  * Create a new {@link Signal}

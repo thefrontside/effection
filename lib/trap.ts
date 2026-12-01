@@ -1,4 +1,4 @@
-import { createContext } from "./context.ts";
+import { createContext } from "./context-internal.ts";
 import { useCoroutine } from "./coroutine.ts";
 import { Just, Nothing } from "./maybe.ts";
 import { Err, Ok, type Result } from "./result.ts";

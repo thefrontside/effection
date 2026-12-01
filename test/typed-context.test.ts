@@ -1,5 +1,5 @@
-import { all, createContext, provide, resource } from "../experimental.ts";
-import type { Operation, Provide, Yielded } from "../experimental.ts";
+import { all, createContext, provide, resource } from "../mod.ts";
+import type { Operation, Provide, Yielded } from "../mod.ts";
 import { describe, expectType, it } from "./suite.ts";
 
 type StableExports = typeof import("../mod.ts");

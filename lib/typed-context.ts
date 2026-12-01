@@ -9,19 +9,15 @@ import type {
 
 /**
  * An operation whose type carries the names of contexts it requires.
- *
- * @experimental
  */
 export interface Operation<T, Requires = never> extends CoreOperation<T> {
   [Symbol.iterator](): Iterator<Effect<unknown, Requires>, T, unknown>;
 }
 
-/** @experimental */
 export interface Effect<T, Requires = never> extends CoreEffect<T> {
   readonly __requirements?: Requires;
 }
 
-/** @experimental */
 export type Yielded<T extends CoreOperation<unknown>> = T extends
   CoreOperation<infer Value> ? Value : never;
 
@@ -30,18 +26,15 @@ type EffectRequirements<Effect> = Effect extends {
 } ? unknown extends Requires ? never : Exclude<Requires, undefined>
   : never;
 
-/** @experimental */
 export type RequirementsOf<T> = T extends Iterable<infer Effect>
   ? EffectRequirements<Effect>
   : never;
 
-/** @experimental */
 export interface ValueBinding<Value, Name extends string> {
   readonly context: Context<Value, Name>;
   readonly value: Value;
 }
 
-/** @experimental */
 export interface OperationBinding<
   Value,
   Name extends string,
@@ -51,7 +44,6 @@ export interface OperationBinding<
   readonly operation: Provider;
 }
 
-/** @experimental */
 export type ContextBinding<
   Value,
   Name extends string,
@@ -62,8 +54,6 @@ export type ContextBinding<
 
 /**
  * A context with a literal identity used to track operation requirements.
- *
- * @experimental
  */
 export interface Context<
   Value,
@@ -89,8 +79,6 @@ export interface Context<
 /**
  * Create a context whose literal name identifies requirements in operation
  * types.
- *
- * @experimental
  */
 export function createContext<Value, const Name extends string = string>(
   name: Name,
@@ -173,7 +161,7 @@ type SetupRequirements<
  *
  * @example
  * ```ts
- * import { createContext, provide } from "effection/experimental";
+ * import { createContext, provide } from "effection";
  *
  * let Database = createContext<Database, "database">("database");
  * let Logger = createContext<Logger, "logger">("logger");
@@ -190,8 +178,6 @@ type SetupRequirements<
  *   app,
  * );
  * ```
- *
- * @experimental
  */
 export function provide<
   const Bindings extends readonly AnyBinding[],
@@ -222,12 +208,10 @@ export function provide<
   >;
 }
 
-/** @experimental */
 export interface Provide<Value> {
   (value: Value): Operation<void, never>;
 }
 
-/** @experimental */
 export function resource<
   Value,
   Body extends Operation<void, unknown> = Operation<void>,
@@ -239,7 +223,6 @@ export function resource<
   }) as Operation<Value, RequirementsOf<Body>>;
 }
 
-/** @experimental */
 export function scoped<Child extends Operation<unknown, unknown>>(
   operation: () => Child,
 ): Operation<Yielded<Child>, RequirementsOf<Child>> {
@@ -249,7 +232,6 @@ export function scoped<Child extends Operation<unknown, unknown>>(
   >;
 }
 
-/** @experimental */
 export function all<
   Operations extends readonly Operation<unknown, unknown>[] | [],
 >(operations: Operations): Operation<

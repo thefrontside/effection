@@ -13,7 +13,7 @@ function ExperimentalNotice(): JSXElement {
         Experimental
       </p>
       <p class="text-amber-800 dark:text-amber-200 my-0 text-sm">
-        This API is exported from <code>effection/experimental</code>{" "}
+        This API is exported from <code>effection</code>{" "}
         and may change or be removed in a future release.
       </p>
     </div>

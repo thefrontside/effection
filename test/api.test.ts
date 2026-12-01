@@ -1,5 +1,5 @@
 import { run } from "../mod.ts";
-import { createApi } from "../experimental.ts";
+import { createApi } from "../mod.ts";
 import { constant } from "../lib/constant.ts";
 import {
   type Operation,

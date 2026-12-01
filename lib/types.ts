@@ -395,7 +395,7 @@ export interface Scope {
  * @example
  * ```ts
  * import { type Operation } from "effection";
- * import { createApi } from "effection/experimental";
+ * import { createApi } from "effection";
  *
  * interface DbApi {
  *   query(sql: string): Operation<{ id: number; title: string }[]>;

@@ -27,5 +27,4 @@ export * from "./async.ts";
 export * from "./scoped.ts";
 export * from "./until.ts";
 export * from "./using.ts";
-export * from "./api.ts";
 export * from "./typed-context.ts";

@@ -12,7 +12,7 @@ import type { ScopeInternal } from "./scope-internal.ts";
  *
  * @example
  * ```ts
- * import { createApi } from "effection";
+ * import { createApi } from "effection/experimental";
  * import type { Operation } from "effection";
  *
  * interface DatabaseApi {
@@ -64,7 +64,7 @@ interface Apis {
  * @example
  * ```ts
  * import { main, useScope } from "effection";
- * import { api } from "effection";
+ * import { api } from "effection/experimental";
  *
  * await main(function* () {
  *   let scope = yield* useScope();

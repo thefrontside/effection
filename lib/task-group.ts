@@ -1,4 +1,4 @@
-import { createContext } from "./context-internal.ts";
+import { createContext } from "./context.ts";
 import { box } from "./box.ts";
 import { Ok, unbox } from "./result.ts";
 import type { Operation, Task } from "./types.ts";

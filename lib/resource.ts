@@ -44,26 +44,29 @@ import { useScope } from "./scope.ts";
  * @returns an operation yielding the resource
  * @since 3.0
  */
-function resourceCore<T>(
-  op: (provide: Provide<T>) => Operation<void>,
-): Operation<T> {
+export function resource<
+  Value,
+  Body extends Operation<void, unknown> = Operation<void>,
+>(
+  op: (provide: Provide<Value>) => Body,
+): Operation<Value, RequirementsOf<Body>> {
   return {
     *[Symbol.iterator]() {
-      let ready = withResolvers<T>();
+      let ready = withResolvers<Value>();
 
-      function* provide(value: T): Operation<void> {
+      function* provide(value: Value): Operation<void> {
         ready.resolve(value);
         yield* suspend();
       }
 
-      let provideValue: Provide<T> = (value) =>
+      let provideValue: Provide<Value> = (value) =>
         provide(value) as Operation<void, never>;
 
       let caller = yield* useScope();
 
       // establishing a control boundary lets us catch errors in
       // resource initializer
-      return yield* trap<T>(function* () {
+      return yield* trap<Value>(function* () {
         createTask<void>({
           owner: caller as ScopeInternal,
           operation: () => op(provideValue),
@@ -73,19 +76,7 @@ function resourceCore<T>(
         return yield* ready.operation;
       });
     },
-  };
-}
-
-export function resource<
-  Value,
-  Body extends Operation<void, unknown> = Operation<void>,
->(
-  operation: (provide: Provide<Value>) => Body,
-): Operation<Value, RequirementsOf<Body>> {
-  return resourceCore(operation) as Operation<
-    Value,
-    RequirementsOf<Body>
-  >;
+  } as Operation<Value, RequirementsOf<Body>>;
 }
 
 /**

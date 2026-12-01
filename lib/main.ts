@@ -1,4 +1,4 @@
-import { createContext } from "./context-internal.ts";
+import { createContext } from "./context.ts";
 import type { Operation } from "./types.ts";
 import { callcc } from "./callcc.ts";
 import { run } from "./run.ts";

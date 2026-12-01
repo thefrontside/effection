@@ -27,12 +27,14 @@ import { trap } from "./trap.ts";
  * @returns the list of values that the operations evaluate to, in the order they were given
  * @since 3.0
  */
-function* allCore<T extends readonly Operation<unknown>[] | []>(
-  ops: T,
-): Operation<All<T>> {
+export function* all<
+  Operations extends readonly Operation<unknown, unknown>[] | [],
+>(
+  ops: Operations,
+): Operation<All<Operations>, RequirementsOf<Operations[number]>> {
   let tasks: Task<unknown>[] = [];
   try {
-    return yield* trap(function* (): Operation<All<T>> {
+    return yield* trap(function* (): Operation<All<Operations>> {
       for (let operation of ops) {
         let member = () => operation;
         tasks.push(yield* spawn(member));
@@ -42,7 +44,7 @@ function* allCore<T extends readonly Operation<unknown>[] | []>(
         let result = yield* task;
         results.push(result);
       }
-      return results as All<T>;
+      return results as All<Operations>;
     });
   } catch (error) {
     for (let task of tasks) {
@@ -52,23 +54,12 @@ function* allCore<T extends readonly Operation<unknown>[] | []>(
   }
 }
 
-export function all<
-  Operations extends readonly Operation<unknown, unknown>[] | [],
->(
-  operations: Operations,
-): Operation<All<Operations>, RequirementsOf<Operations[number]>> {
-  return allCore(operations) as Operation<
-    All<Operations>,
-    RequirementsOf<Operations[number]>
-  >;
-}
-
 /**
  * This type allows you to infer heterogenous operation types.
  * e.g. `all([sleep(0), expect(fetch("https://google.com")])`
  * will have a type of `Operation<[void, Request]>`
  */
 
-type All<T extends readonly Operation<unknown>[] | []> = {
+type All<T extends readonly Operation<unknown, unknown>[] | []> = {
   -readonly [P in keyof T]: Yielded<T[P]>;
 };

@@ -1,141 +1,81 @@
-import { createContext as createCoreContext } from "./context-internal.ts";
-import { scoped as coreScoped } from "./scoped.ts";
-import type {
-  Context,
-  ContextBinding,
-  Operation,
-  RequirementsOf,
-  Yielded,
-} from "./types.ts";
+import type { ContextKey, Effect, Operation, Scope } from "./types.ts";
+import { Ok } from "./result.ts";
+import { Do } from "./do.ts";
 
 /**
- * Create a context whose literal name identifies requirements in operation
- * types.
- */
-export function createContext<Value, const Name extends string = string>(
-  name: Name,
-): Context<Value, Name, false>;
-export function createContext<Value, const Name extends string = string>(
-  name: Name,
-  defaultValue: Value,
-): Context<Value, Name, true>;
-export function createContext<Value, const Name extends string = string>(
-  name: Name,
-  defaultValue?: Value,
-): Context<Value, Name, boolean> {
-  let core = arguments.length === 1
-    ? createCoreContext<Value>(name)
-    : createCoreContext<Value>(name, defaultValue as Value);
-
-  return {
-    name,
-    defaultValue,
-    get: () => core.get() as Operation<Value | undefined, never>,
-    set: (value) => core.set(value) as Operation<Value, never>,
-    expect: () => core.expect() as Operation<Value, Name>,
-    delete: () => core.delete() as Operation<boolean, never>,
-    with<Child extends Operation<unknown, unknown>>(
-      value: Value,
-      operation: (value: Value) => Child,
-    ): Operation<Yielded<Child>, Exclude<RequirementsOf<Child>, Name>> {
-      return core.with(value, operation) as Operation<
-        Yielded<Child>,
-        Exclude<RequirementsOf<Child>, Name>
-      >;
-    },
-    of(value: Value): ContextBinding<Value, Name> {
-      return { context: this, value };
-    },
-    from<Provider extends Operation<Value, unknown>>(
-      operation: Provider,
-    ): ContextBinding<Value, Name, Provider> {
-      return { context: this, operation };
-    },
-  };
-}
-
-type AnyBinding = ContextBinding<
-  unknown,
-  string,
-  Operation<unknown, unknown>
->;
-
-type BindingRequirements<Binding> = Binding extends ContextBinding<
-  unknown,
-  string,
-  infer Provider
-> ? RequirementsOf<Provider>
-  : never;
-
-type BindingName<Binding> = Binding extends ContextBinding<
-  unknown,
-  infer Name,
-  Operation<unknown, unknown>
-> ? Name
-  : never;
-
-type SetupRequirements<
-  Bindings extends readonly AnyBinding[],
-  Available extends string = never,
-> = Bindings extends readonly [
-  infer First extends AnyBinding,
-  ...infer Rest extends AnyBinding[],
-] ?
-    | Exclude<BindingRequirements<First>, Available>
-    | SetupRequirements<Rest, Available | BindingName<First>>
-  : never;
-
-/**
- * Install context values for the duration of an operation.
- *
- * Bindings are evaluated from left to right. An operation-backed binding may
- * depend on values installed by an earlier binding.
+ * Create a new {@link Context}
  *
  * @example
  * ```ts
- * import { createContext, provide } from "effection";
+ * import { createContext, main } from "effection";
  *
- * let Database = createContext<Database, "database">("database");
- * let Logger = createContext<Logger, "logger">("logger");
+ * const YourContext = createContext<string>("context-id");
  *
- * function* app() {
- *   let database = yield* Database.expect();
- *   let logger = yield* Logger.expect();
- *   logger.info(database.query("select 1"));
- * }
- *
- * yield* provide(
- *   Database.of(database),
- *   Logger.of(logger),
- *   app,
- * );
+ * await main(function* () {
+ *   yield* YourContext.with("abc-123", function* () {
+ *     console.log(yield* YourContext.expect()); // "abc-123"
+ *   });
+ * });
  * ```
+ *
+ * @param name - the unique name to give this context.
+ * @returns the new context
+ * @since 3.0
  */
-export function provide<
-  const Bindings extends readonly AnyBinding[],
-  Child extends Operation<unknown, unknown>,
->(
-  ...args: [...bindings: Bindings, operation: () => Child]
-): Operation<
-  Yielded<Child>,
-  | SetupRequirements<Bindings>
-  | Exclude<RequirementsOf<Child>, BindingName<Bindings[number]>>
-> {
-  let bindings = args.slice(0, -1) as unknown as Bindings;
-  let operation = args[args.length - 1] as () => Child;
+interface CoreContext<T> extends ContextKey<T> {
+  with<R>(value: T, operation: (value: T) => Operation<R>): Operation<R>;
+}
 
-  return coreScoped(function* () {
-    for (let binding of bindings) {
-      if ("operation" in binding) {
-        yield* binding.context.set(yield* binding.operation);
-      } else {
-        yield* binding.context.set(binding.value);
+export function createContext<T>(
+  name: string,
+  defaultValue?: T,
+): ContextKey<T> {
+  let context: CoreContext<T> = {
+    name,
+    defaultValue,
+    get: () => Do(Get(context)),
+    set: (value) => Do(Set(context, value)),
+    expect: () => Do(Expect(context)),
+    delete: () => Do(Delete(context)),
+    *with<R>(value: T, operation: (value: T) => Operation<R>): Operation<R> {
+      let scope = yield* Do(UseScope((scope) => scope, "useScope()"));
+      let original = scope.hasOwn(context) ? scope.get(context) : undefined;
+      try {
+        return yield* operation(scope.set(context, value));
+      } finally {
+        if (typeof original === "undefined") {
+          scope.delete(context);
+        } else {
+          scope.set(context, original);
+        }
       }
-    }
-    return yield* operation();
-  }) as Operation<
-    Yielded<Child>,
-    | SetupRequirements<Bindings>
-    | Exclude<RequirementsOf<Child>, BindingName<Bindings[number]>>
-  >;
+    },
+  };
+
+  return context;
+}
+
+// private effects for efficiency.
+const Get = <T>(context: CoreContext<T>) =>
+  UseScope((scope) => scope.get(context), `get(${context.name})`);
+const Set = <T>(context: CoreContext<T>, value: T) =>
+  UseScope(
+    (scope) => scope.set(context, value),
+    `set(${context.name}, ${value})`,
+  );
+const Expect = <T>(context: CoreContext<T>) =>
+  UseScope((scope) => scope.expect(context), `expect(${context.name})`);
+const Delete = <T>(context: CoreContext<T>) =>
+  UseScope((scope) => scope.delete(context), `delete(${context.name})`);
+
+function UseScope<T>(fn: (scope: Scope) => T, description: string): Effect<T> {
+  return {
+    description,
+    enter: (resolve, { scope }) => {
+      resolve(Ok(fn(scope)));
+      return (resolve) => {
+        resolve(Ok());
+      };
+    },
+  };
 }

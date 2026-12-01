@@ -1,4 +1,4 @@
-import { createContext } from "./context-internal.ts";
+import { createContext } from "./context.ts";
 import { Priority } from "./contexts.ts";
 import { SettleContext } from "./coroutine.ts";
 import { Just } from "./maybe.ts";

@@ -1,5 +1,5 @@
 // deno-lint-ignore-file ban-types no-explicit-any
-import { createContext } from "./context-internal.ts";
+import { createContext } from "./context.ts";
 import type {
   Api,
   Around,
@@ -27,9 +27,7 @@ export function createApiInternal<A extends {}>(
 ): ApiInternal<A> {
   let fields = Object.keys(core) as (keyof A)[];
 
-  let context = createContext(`api::${name}`) as unknown as ApiInternal<
-    A
-  >["context"];
+  let context = createContext(`api::${name}`) as ApiInternal<A>["context"];
 
   let api: ApiInternal<A> = {
     core,

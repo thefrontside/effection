@@ -1,5 +1,5 @@
 // deno-lint-ignore-file ban-types
-import type { Api, ContextKey, Operation, Scope } from "./types.ts";
+import type { Api, Context, Operation, Scope } from "./types.ts";
 import { createApiInternal } from "./api-internal.ts";
 import type { ScopeInternal } from "./scope-internal.ts";
 
@@ -42,8 +42,8 @@ export function createApi<A extends {}>(name: string, core: A): Api<A> {
 interface ScopeApi {
   create(parent: Scope): [Scope, () => Operation<void>];
   destroy(scope: Scope): Operation<void>;
-  set<T>(scope: Scope, context: ContextKey<T>, value: T): T;
-  delete<T>(scope: Scope, context: ContextKey<T>): boolean;
+  set<T>(scope: Scope, context: Context<T>, value: T): T;
+  delete<T>(scope: Scope, context: Context<T>): boolean;
 }
 
 interface MainApi {

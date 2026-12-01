@@ -262,6 +262,7 @@ export interface ContextKey<T> {
   set(value: T): Operation<T, any>;
   expect(): Operation<T, any>;
   delete(): Operation<boolean, any>;
+  with<R>(value: T, operation: (value: T) => Operation<R>): Operation<R>;
 }
 
 export interface Context<

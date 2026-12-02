@@ -1,5 +1,5 @@
 import { suspend } from "./suspend.ts";
-import type { Operation } from "./types.ts";
+import type { Operation, Provide, RequirementsOf } from "./types.ts";
 import { createTask } from "./task.ts";
 import type { ScopeInternal } from "./scope-internal.ts";
 import { trap } from "./trap.ts";
@@ -44,42 +44,41 @@ import { useScope } from "./scope.ts";
  * @returns an operation yielding the resource
  * @since 3.0
  */
-export function resource<T>(
-  op: (provide: Provide<T>) => Operation<void>,
-): Operation<T> {
+export function resource<
+  Value,
+  Body extends Operation<void, unknown> = Operation<void>,
+>(
+  op: (provide: Provide<Value>) => Body,
+): Operation<Value, RequirementsOf<Body>> {
   return {
     *[Symbol.iterator]() {
-      let ready = withResolvers<T>();
+      let ready = withResolvers<Value>();
 
-      function* provide(value: T): Operation<void> {
+      function* provide(value: Value): Operation<void> {
         ready.resolve(value);
         yield* suspend();
       }
+
+      let provideValue: Provide<Value> = (value) =>
+        provide(value) as Operation<void, never>;
 
       let caller = yield* useScope();
 
       // establishing a control boundary lets us catch errors in
       // resource initializer
-      return yield* trap<T>(function* () {
+      return yield* trap<Value>(function* () {
         createTask<void>({
           owner: caller as ScopeInternal,
-          operation: () => op(provide),
+          operation: () => op(provideValue),
           prioritize: true,
         });
 
         return yield* ready.operation;
       });
     },
-  };
+  } as Operation<Value, RequirementsOf<Body>>;
 }
 
 /**
  * @since 3.0
  */
-export interface Provide<T> {
-  /**
-   * Provide `value` to the calling operation as a resource.
-   * @returns an operation that suspends the resource operation until the caller is completed.
-   */
-  (value: T): Operation<void>;
-}

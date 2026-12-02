@@ -22,7 +22,10 @@ import { Do } from "./do.ts";
  * @returns the new context
  * @since 3.0
  */
-export function createContext<T>(name: string, defaultValue?: T): Context<T> {
+export function createContext<T>(
+  name: string,
+  defaultValue?: T,
+): Context<T> {
   let context: Context<T> = {
     name,
     defaultValue,

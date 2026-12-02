@@ -23,9 +23,9 @@ describe("race()", () => {
   it("resolves when one of the given operations resolves asynchronously first", async () => {
     let result = run(() =>
       race([
-        asyncResolve(10, "foo"),
-        asyncResolve(5, "bar"),
-        asyncReject(15, "baz"),
+        asyncResolve(100, "foo"),
+        asyncResolve(10, "bar"),
+        asyncReject(200, "baz"),
       ])
     );
 
@@ -35,9 +35,9 @@ describe("race()", () => {
   it("rejects when one of the given operations rejects asynchronously first", async () => {
     let result = run(() =>
       race([
-        asyncResolve(10, "foo"),
-        asyncReject(5, "bar"),
-        asyncReject(15, "baz"),
+        asyncResolve(100, "foo"),
+        asyncReject(10, "bar"),
+        asyncReject(200, "baz"),
       ])
     );
 

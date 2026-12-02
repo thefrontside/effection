@@ -41,8 +41,8 @@ import type { Result } from "./result.ts";
  * See [Operations guide](https://frontside.com/effection/docs/operations) for more information.
  * @since 3.0
  */
-export interface Operation<T> {
-  [Symbol.iterator](): Iterator<Effect<unknown>, T, unknown>;
+export interface Operation<T, Requires = any> {
+  [Symbol.iterator](): Iterator<Effect<unknown, Requires>, T, unknown>;
 }
 
 /**
@@ -206,6 +206,39 @@ export interface Subscription<T, TDone> {
  */
 export type Stream<T, TReturn> = Operation<Subscription<T, TReturn>>;
 
+export interface ValueBinding<Value, Name extends string> {
+  readonly context: TypedContext<Value, Name>;
+  readonly value: Value;
+}
+
+export interface OperationBinding<
+  Value,
+  Name extends string,
+  Provider extends Operation<Value, unknown>,
+> {
+  readonly context: TypedContext<Value, Name>;
+  readonly operation: Provider;
+}
+
+export type ContextBinding<
+  Value,
+  Name extends string,
+  Provider extends Operation<Value, unknown> = Operation<Value, never>,
+> = ValueBinding<Value, Name> | OperationBinding<Value, Name, Provider>;
+
+export interface Provide<Value> {
+  (value: Value): Operation<void, never>;
+}
+
+type EffectRequirements<T> = T extends {
+  readonly __requirements?: infer Requires;
+} ? unknown extends Requires ? never : Exclude<Requires, undefined>
+  : never;
+
+export type RequirementsOf<T> = T extends Iterable<infer TEffect>
+  ? EffectRequirements<TEffect>
+  : never;
+
 /**
  * `Context` defines a value which is in effect for a given scope which is an
  * (action, resource, call, or spawn).
@@ -279,6 +312,69 @@ export interface Context<T> {
    * @returns the result of evaluating the operation.
    */
   with<R>(value: T, operation: (value: T) => Operation<R>): Operation<R>;
+}
+
+export interface TypedContext<
+  T,
+  Name extends string = string,
+  HasDefault extends boolean = false,
+> extends Context<T> {
+  /**
+   * Read the current value of this context if it exists.
+   *
+   * @returns an operation that yields the current value if it exists, or undefined otherwise.
+   * @see {@link Scope#get} for reading a context value outside of a running operation
+   */
+  get(): Operation<T | undefined, never>;
+
+  /**
+   * Set the value of a context on the current scope. It will not effect the value of its
+   * containing scope and will only be visible by this scope and its children.
+   *
+   * @returns an operation yielding the value being set
+   * @see {@link Scope#set} for setting a context value outside of a running operation
+   */
+  set(value: T): Operation<T, never>;
+
+  /**
+   * Read the current value of the context or fail if it does not exist
+   *
+   * @returns an operation that yields the context value
+   * @see {@link Scope#expect} for reading a required context value outside of a running operation
+   */
+  expect(): Operation<T, HasDefault extends true ? never : Name>;
+
+  /**
+   * Remove a context value from the current scope. This will only effect the current scope and
+   * not its parent value.
+   *
+   * @returns true if the value existed uniquely on this scope.
+   */
+  delete(): Operation<boolean, never>;
+
+  /**
+   * Evaluate an operation using `value` for the context. Once the operation is completed, the context
+   * will be reverted to its original value, or removed if it was not present originally.
+   *
+   * @example
+   * ```ts
+   * let user = yield* login();
+   * yield* UserContext.with(user, function*() {
+   *   //do stuff
+   * })
+   * ```
+   *
+   * @returns the result of evaluating the operation.
+   */
+  with<Child extends Operation<unknown, unknown>>(
+    value: T,
+    operation: (value: T) => Child,
+  ): Operation<Yielded<Child>, Exclude<RequirementsOf<Child>, Name>>;
+
+  of(value: T): ContextBinding<T, Name>;
+  from<Provider extends Operation<T, unknown>>(
+    provider: Provider,
+  ): ContextBinding<T, Name, Provider>;
 }
 
 /**
@@ -543,15 +639,16 @@ export type Around<Api> = {
  * ```
  * @since 3.1
  */
-export type Yielded<T extends Operation<unknown>> = T extends
-  Operation<infer TYield> ? TYield : never;
+export type Yielded<T extends Operation<unknown, unknown>> = T extends
+  Operation<infer TYield, unknown> ? TYield : never;
 
 // low-level private apis.
 
 /**
  * @ignore
  */
-export interface Effect<T> {
+export interface Effect<T, Requires = any> {
+  readonly __requirements?: Requires;
   description: string;
   enter(
     resolve: Resolve<Result<T>>,

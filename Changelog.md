@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.2.1
+
+- ✨ Make `main()` interceptable through the experimental `api.Main` hook
+  (#1261)
+- ✨ Add `cause` to failed results created by `Err()` and deprecate `error`
+  (#1264)
+
 ## 4.2.0
 
 - ✨ Allow `each()` to iterate existing `Subscription`s (#1079)

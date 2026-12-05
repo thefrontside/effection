@@ -11,6 +11,16 @@ import {
 import { describe, expect, it } from "./suite.ts";
 
 describe("Scope", () => {
+  it("shares a prototype across instances", async () => {
+    await using parent = createScope();
+    let first = createScope(parent);
+    let second = createScope(parent);
+
+    expect(Object.getPrototypeOf(first)).toBe(Object.getPrototypeOf(second));
+    expect(first.run).toBe(second.run);
+    expect(first.spawn).toBe(second.spawn);
+  });
+
   it("can be used to run operations", async () => {
     let [scope] = createScope();
     let t1 = run(() =>

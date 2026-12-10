@@ -174,24 +174,29 @@ await task.halt();
 
 ## Asynchronous halt
 
-You might be wondering what happens when we `yield*` inside the
-_finally_ block. In fact, Effection handles this case for you:
+When cleanup needs to yield, register it with `ensure()` before starting the
+work it protects. During shutdown, Effection runs the registered cleanup.
+`await task.halt()` waits for it to finish.
 
 ``` javascript
-import { run, sleep, suspend } from 'effection';
+import { ensure, run, sleep, suspend } from 'effection';
 
 let task = run(function*() {
-  try {
-    yield* suspend();
-  } finally {
-    console.log('this task is slow to halt');
-    yield* sleep(2000);
-    console.log('now it has been halted');
-  }
+yield* ensure(function*() {
+  yield* sleep(2000);
+  console.log('cleanup finished');
+});
+
+yield* suspend();
 });
 
 await task.halt();
+console.log('task halted');
 ```
+
+This prints `cleanup finished` before `task halted`. Keep `finally` blocks
+synchronous. Yielding inside one during shutdown can let execution continue
+past a halted operation.
 
 While performing asynchronous operations while halting is sometimes necessary,
 it is good practice to keep halting speedy and simple. We recommend avoiding

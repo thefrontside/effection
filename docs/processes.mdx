@@ -13,7 +13,7 @@ no matter what happens, that command is shut down properly.
 
 ```js
 // use-command
-import { action, resource, spawn, suspend, createSignal } from "effection";
+import { action, resource, spawn, createSignal, ensure } from "effection";
 import { spawn as spawnChild} from "node:child_process";
 
 export function useCommand(...args) {
@@ -28,13 +28,9 @@ export function useCommand(...args) {
     // create a task that finishes the process finishes
     let exit = yield* spawn(function*() {
       // get the exit code
-      let code = yield* action(function*(resolve) {
+      let code = yield* action((resolve) => {
         proc.on("exit", resolve);
-        try {
-          yield* suspend();
-        } finally {
-          proc.off("exit", resolve);
-        }
+        return () => proc.off("exit", resolve);
       });
 
       // close stdin, stdout
@@ -49,12 +45,7 @@ export function useCommand(...args) {
     proc.stdout.on("data", stdout.send);
     proc.stderr.on("data", stderr.send);
 
-    try {
-
-      // provide the resource handle
-      yield* provide({ exit, stdout, stderr });
-
-    } finally {
+    yield* ensure(function*() {
       proc.stdout.off("data", stdout.send);
       proc.stderr.off("data", stderr.send);
 
@@ -62,7 +53,10 @@ export function useCommand(...args) {
 
       // wait until the process is fully exited
       yield* exit;
-    }
+    });
+
+    // provide the resource handle
+    yield* provide({ exit, stdout, stderr });
   });
 }
 ```

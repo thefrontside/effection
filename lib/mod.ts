@@ -9,7 +9,7 @@ export * from "./interval.ts";
 export * from "./run.ts";
 export * from "./spawn.ts";
 export * from "./resource.ts";
-export * from "./acquire-release.ts";
+export * from "./acquire.ts";
 export * from "./call.ts";
 export * from "./race.ts";
 export * from "./all.ts";

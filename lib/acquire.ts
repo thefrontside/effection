@@ -9,32 +9,32 @@ import type { Operation } from "./types.ts";
  * can perform asynchronous work by returning an Effection operation.
  *
  * If acquisition fails or is halted before it returns a value, its scope
- * unwinds. The acquire callback owns any partial acquisition.
+ * unwinds. The open callback owns any partial acquisition.
  *
  * @example
  * ```ts
- * let lease = yield* acquireRelease(
+ * let lease = yield* acquire(
  *   function* () { return yield* pool.borrow(); },
  *   (lease) => pool.giveBack(lease),
  * );
  * ```
  */
-export function acquireRelease<T>(
-  acquire: () => Operation<T>,
+export function acquire<T>(
+  open: () => Operation<T>,
   release: (value: T) => void | Operation<unknown>,
 ): Operation<T>;
-export function acquireRelease<T>(
-  acquire: () => T & (T extends PromiseLike<unknown> ? never : unknown),
+export function acquire<T>(
+  open: () => T & (T extends PromiseLike<unknown> ? never : unknown),
   release: (value: T) => void | Operation<unknown>,
 ): Operation<T>;
-export function acquireRelease<T>(
-  acquire: () => T | Operation<T>,
+export function acquire<T>(
+  open: () => T | Operation<T>,
   release: (value: T) => void | Operation<unknown>,
 ): Operation<T> {
   return resource<T>(function* (provide) {
     let close: (() => void | Operation<unknown>) | undefined;
     yield* ensure(() => close?.());
-    let value = yield* call<T, []>(acquire as () => Operation<T>);
+    let value = yield* call<T, []>(open as () => Operation<T>);
     close = () => release(value);
     yield* provide(value);
   });

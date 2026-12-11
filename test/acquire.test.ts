@@ -1,11 +1,11 @@
-import { acquireRelease, ensure, run, suspend, withResolvers } from "../mod.ts";
+import { acquire, ensure, run, suspend, withResolvers } from "../mod.ts";
 import { describe, expect, it } from "./suite.ts";
 
-describe("acquireRelease", () => {
+describe("acquire", () => {
   it("opens lazily and releases the same value on return", async () => {
     let events: string[] = [];
     let handle = ["lease"];
-    let op = acquireRelease(() => {
+    let op = acquire(() => {
       events.push("open");
       return handle;
     }, (value) => {
@@ -25,7 +25,7 @@ describe("acquireRelease", () => {
     let closed: string[] = [];
     let owner = run(function* () {
       yield* start.operation;
-      yield* acquireRelease(() => {
+      yield* acquire(() => {
         owner.halt();
         return "socket";
       }, (value) => {
@@ -43,7 +43,7 @@ describe("acquireRelease", () => {
     let failure = new Error("borrow failed");
     await run(function* () {
       try {
-        yield* acquireRelease(function* () {
+        yield* acquire(function* () {
           yield* ensure(() => {
             events.push("partial");
           });
@@ -63,7 +63,7 @@ describe("acquireRelease", () => {
     let entered = withResolvers<void>();
     let closed = false;
     let worker = run(() =>
-      acquireRelease(function* () {
+      acquire(function* () {
         entered.resolve();
         yield* suspend();
       }, () => {
@@ -81,7 +81,7 @@ describe("acquireRelease", () => {
     let gate = withResolvers<void>();
     let events: string[] = [];
     let worker = run(function* () {
-      let value = yield* acquireRelease(function* () {
+      let value = yield* acquire(function* () {
         return 42;
       }, function* (n) {
         closing.resolve();
@@ -106,7 +106,7 @@ describe("acquireRelease", () => {
   it("propagates release failure", async () => {
     let failure = new Error("close failed");
     await expect(run(() =>
-      acquireRelease(() => undefined, function* () {
+      acquire(() => undefined, function* () {
         throw failure;
       })
     )).rejects.toBe(failure);
@@ -114,8 +114,8 @@ describe("acquireRelease", () => {
 
   it("excludes promise callbacks from the public signature", () => {
     // @ts-expect-error acquisition uses operations for asynchronous work
-    acquireRelease(() => Promise.resolve(1), () => {});
+    acquire(() => Promise.resolve(1), () => {});
     // @ts-expect-error release uses operations for asynchronous work
-    acquireRelease(() => 1, () => Promise.resolve());
+    acquire(() => 1, () => Promise.resolve());
   });
 });

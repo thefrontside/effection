@@ -143,6 +143,21 @@ to run both the loop _and_ the sending of values concurrently, and as
 we've already learned, when we need to do multiple things
 concurrently, that's when we use `spawn()`.
 
+If you skip a value with `continue`, put `yield* each.next()` immediately before
+it. This loop skips empty strings and logs every other value.
+
+```javascript
+for (let value of yield* each(stream)) {
+  if (value === '') {
+    yield* each.next();
+    continue;
+  }
+
+  console.log(value);
+  yield* each.next();
+}
+```
+
 ## Why Subscriptions?
 
 When you pass a stream to `each()`, Effection subscribes when the loop begins.

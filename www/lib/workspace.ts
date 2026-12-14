@@ -1,5 +1,5 @@
 import { Operation } from "effection";
-import { useClone } from "./clones.ts";
+import { effectionxRepo, effectionxRevision, useClone } from "./clones.ts";
 import { Package, usePackage } from "./package.ts";
 
 export interface Workspace {
@@ -13,6 +13,7 @@ export function* useWorkspace(nameWithOwner: string): Operation<Workspace> {
   let path = yield* useClone(nameWithOwner);
   let [name] = nameWithOwner.split("/");
 
+  let revision = nameWithOwner === effectionxRepo ? effectionxRevision : "main";
   let url = `https://github.com/${nameWithOwner}`;
 
   let root = yield* usePackage({
@@ -21,9 +22,9 @@ export function* useWorkspace(nameWithOwner: string): Operation<Workspace> {
     path,
     workspacePath: ".",
     ref: {
-      name: "main",
+      name: revision,
       nameWithOwner,
-      url: `${url}}/tree/main`,
+      url: `${url}/tree/${revision}`,
     },
   });
 
@@ -36,9 +37,9 @@ export function* useWorkspace(nameWithOwner: string): Operation<Workspace> {
         path: `${path}/${workspacePath}`,
         workspacePath,
         ref: {
-          name: "main",
+          name: revision,
           nameWithOwner,
-          url: `${url}/tree/main/${workspacePath}`,
+          url: `${url}/tree/${revision}/${workspacePath}`,
         },
       }),
     );

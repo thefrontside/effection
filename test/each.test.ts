@@ -87,7 +87,11 @@ describe("each", () => {
       });
       yield* channel.send("hello");
       yield* suspend();
-    })).rejects.toHaveProperty("name", "IterationError");
+    })).rejects.toMatchObject({
+      name: "IterationError",
+      message:
+        "The loop tried to advance without `yield* each.next()`. Add it at the end of each iteration, including before `continue`.",
+    });
   });
 
   it("throws an error if you invoke each.next() out of context", async () => {

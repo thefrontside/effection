@@ -59,6 +59,7 @@ jobs:
         working-directory: ./www
 
       - name: Upload to Deno Deploy
+        if: github.event_name != 'pull_request'
         uses: denoland/deployctl@v1
         with:
           project: effection

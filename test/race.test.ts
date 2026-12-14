@@ -9,15 +9,15 @@ import {
   syncResolve,
 } from "./suite.ts";
 
-import { call, type Operation, race, run } from "../mod.ts";
+import { call, type Operation, race, run, suspend } from "../mod.ts";
 
 describe("race()", () => {
   it("resolves when one of the given operations resolves asynchronously first", async () => {
     let result = run(() =>
       race([
-        asyncResolve(10, "foo"),
+        suspend(),
         asyncResolve(5, "bar"),
-        asyncReject(15, "baz"),
+        suspend(),
       ])
     );
 
@@ -27,9 +27,9 @@ describe("race()", () => {
   it("rejects when one of the given operations rejects asynchronously first", async () => {
     let result = run(() =>
       race([
-        asyncResolve(10, "foo"),
+        suspend(),
         asyncReject(5, "bar"),
-        asyncReject(15, "baz"),
+        suspend(),
       ])
     );
 

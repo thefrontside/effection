@@ -50,7 +50,7 @@ operations out of existing ones. For example, we can add a time out of
 for that matter) by wrapping it in a `withTimeout` operation.
 
 ```javascript
-import { main, until, race } from 'effection';
+import { main, race, sleep } from 'effection';
 import { fetchWeekDay } from './fetch-week-day';
 
 await main(function*() {
@@ -59,10 +59,12 @@ await main(function*() {
 });
 
 function withTimeout(operation, delay) {
-  return race([operation, until(function*() {
+  return race([operation, timeout()]);
+
+  function* timeout() {
     yield* sleep(delay);
-    throw new Error(`timeout!`);
-  })]);
+    throw new Error('timeout!');
+  }
 }
 ```
 

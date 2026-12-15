@@ -83,7 +83,7 @@ export function each<T>(
           next() {
             if (context.stale) {
               let error = new Error(
-                `for each loop did not use each.next() operation before continuing`,
+                "The loop tried to advance without `yield* each.next()`. Add it at the end of each iteration, including before `continue`.",
               );
               error.name = "IterationError";
               throw error;

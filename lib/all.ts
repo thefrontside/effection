@@ -1,4 +1,4 @@
-import type { Operation, Task, Yielded } from "./types.ts";
+import type { Operation, RequirementsOf, Task, Yielded } from "./types.ts";
 import { spawn } from "./spawn.ts";
 import { trap } from "./trap.ts";
 
@@ -27,9 +27,9 @@ import { trap } from "./trap.ts";
  * @returns the list of values that the operations evaluate to, in the order they were given
  * @since 3.0
  */
-export function* all<T extends readonly Operation<unknown>[] | []>(
+export function* all<T extends readonly Operation<unknown, unknown>[] | []>(
   ops: T,
-): Operation<All<T>> {
+): Operation<All<T>, RequirementsOf<T[number]>> {
   let tasks: Task<unknown>[] = [];
   try {
     return yield* trap(function* (): Operation<All<T>> {

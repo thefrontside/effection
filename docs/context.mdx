@@ -40,7 +40,7 @@ Context makes a value available to any child process within a tree of processes.
 import { createContext, main } from 'effection';
 
 // 1. create the context
-const GithubTokenContext = createContext("token");
+const GithubTokenContext = createContext<string, "token">("token");
 
 await main(function* () {
   // 2. set the context value
@@ -55,7 +55,8 @@ function* fetchGithubData() {
 
 function* fetchRepositories() {
   // 3. use the context value in a child operation
-  const token = yield* GithubTokenContext;
+  const token = yield* GithubTokenContext.expect();
+  // token is inferred as string
 
   console.log(token);
   // -> gha-1234567890
@@ -88,7 +89,7 @@ a reference that you use to identify the context value in the scope.
 ``` javascript
 import { createContext } from 'effection'
 
-const MyValueContext = createContext("my-value");
+const MyValueContext = createContext<string, "my-value">("my-value");
 ```
 
 ### Step 2: Set the context value.
@@ -110,9 +111,48 @@ await main(function* () {
 });
 
 function* logMyValue() {
-  const value = yield* MyValueContext;
+  const value = yield* MyValueContext.expect();
+  // value is inferred as string
 
   console.log(value);
+}
+```
+
+### TypeScript: inferred context types
+
+When you create a typed context, give it a value type and a literal name. The
+value returned by `expect()` is inferred from the value type. An operation that
+expects a value also carries the context name as a requirement:
+
+```ts
+import { createContext } from "effection";
+
+interface Database {
+  query(sql: string): string;
+}
+
+const DatabaseContext = createContext<Database, "database">("database");
+
+function* query() {
+  const database = yield* DatabaseContext.expect();
+  // database is inferred as Database
+  return database.query("select 1");
+}
+// query() is inferred as Operation<string, "database">
+```
+
+`get()` returns an optional value and does not add a requirement. A default
+value also makes `expect()` available without requiring the context to be set:
+
+```ts
+const LocaleContext = createContext<string, "locale">("locale", "en");
+
+function* readLocale() {
+  const maybeLocale = yield* LocaleContext.get();
+  // maybeLocale is inferred as string | undefined
+  const locale = yield* LocaleContext.expect();
+  // locale is inferred as string; readLocale() has no "locale" requirement
+  return locale;
 }
 ```
 

@@ -1,5 +1,5 @@
 import { call } from "./call.ts";
-import { resource } from "./resource.ts";
+import { ensure } from "./ensure.ts";
 import type { Operation } from "./types.ts";
 
 /**
@@ -40,11 +40,6 @@ export function* using<T extends Disposable | AsyncDisposable>(
     );
   }
 
-  return yield* resource<T>(function* (provide) {
-    try {
-      yield* provide(value);
-    } finally {
-      yield* call(() => dispose.call(value));
-    }
-  });
+  yield* ensure(() => call(() => dispose.call(value)));
+  return value;
 }

@@ -1,21 +1,25 @@
 import {
   all,
-  call,
   type Operation,
   resource,
   type Task,
+  until,
   useScope,
-} from "effection";
+} from "../mod.ts";
 import structure from "./structure.json" with { type: "json" };
 
 import { basename } from "https://deno.land/std@0.205.0/path/posix/basename.ts";
 
-import remarkGfm from "npm:remark-gfm@3.0.1";
-import rehypePrismPlus from "npm:rehype-prism-plus@1.5.1";
+import remarkGfm from "npm:remark-gfm@4.0.0";
+import rehypePrismPlus from "npm:rehype-prism-plus@2.0.0";
 
-import { evaluate } from "npm:@mdx-js/mdx@2.3.0";
+import { evaluate } from "npm:@mdx-js/mdx@3.1.0";
 
-import { Fragment, jsx, jsxs } from "revolution/jsx-runtime";
+import {
+  Fragment,
+  jsx,
+  jsxs,
+} from "npm:@frontside/revolution@^0.9.1/jsx-runtime";
 
 export interface DocModule {
   default: () => JSX.Element;
@@ -49,7 +53,7 @@ export interface Doc extends DocMeta {
 }
 
 export function loadDocs(): Operation<Docs> {
-  return resource(function* (provide) {
+  return resource<Docs>(function* () {
     let loaders: Map<string, Task<Doc>> | undefined = undefined;
 
     let scope = yield* useScope();
@@ -84,8 +88,8 @@ export function loadDocs(): Operation<Docs> {
             meta.id,
             scope.run(function* () {
               let location = new URL(filename, import.meta.url);
-              let source = yield* call(Deno.readTextFile(location));
-              let mod = yield* call(evaluate(source, {
+              let source = yield* until(Deno.readTextFile(location));
+              let mod = yield* until(evaluate(source, {
                 jsx,
                 jsxs,
                 jsxDEV: jsx,
@@ -109,7 +113,7 @@ export function loadDocs(): Operation<Docs> {
       return tasks;
     }
 
-    yield* provide({
+    return {
       *all() {
         if (!loaders) {
           loaders = yield* load();
@@ -127,6 +131,6 @@ export function loadDocs(): Operation<Docs> {
           }
         }
       },
-    });
+    };
   });
 }

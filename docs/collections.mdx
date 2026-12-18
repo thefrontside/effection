@@ -262,19 +262,16 @@ all of the events
 
 
 ```javascript
-import { createSignal, each } from "effection";
+import { createSignal, each, ensure } from "effection";
 
 export function* logClicks(button) {
   let clicks = createSignal();
-  try {
-    button.addEventListener("click", clicks.send);
+  button.addEventListener("click", clicks.send);
+  yield* ensure(() => button.removeEventListener("click", clicks.send));
 
-    for (let click of yield* each(clicks)) {
-      console.dir({ click });
-      yield* each.next();
-    }
-  } finally {
-    button.removeEventListener("click", clicks.send);
+  for (let click of yield* each(clicks)) {
+    console.dir({ click });
+    yield* each.next();
   }
 }
 ```
@@ -294,19 +291,16 @@ the default action every time, we would have to regurgitate the same
 boilerplate code as in our click logger:
 
 ```javascript
-import { createSignal, each } from "effection";
+import { createSignal, each, ensure } from "effection";
 
 export function* cancelClicks(button) {
   let clicks = createSignal();
-  try {
-    button.addEventListener("click", clicks.send);
+  button.addEventListener("click", clicks.send);
+  yield* ensure(() => button.removeEventListener("click", clicks.send));
 
-    for (let click of yield* each(clicks)) {
-      click.preventDefault();
-      yield* each.next();
-    }
-  } finally {
-    button.removeEventListener("click", clicks.send);
+  for (let click of yield* each(clicks)) {
+    click.preventDefault();
+    yield* each.next();
   }
 }
 ```
@@ -343,7 +337,7 @@ It turns out that [resources][resources] are just what we need to make
 this happen. If you recall, a [`Stream`][stream] is just an
 [`Operation`][operation] that returns a
 [`Subscription`][subscription]. So the simplest way to implement such
-an operation is as a _resource that provides a subscription_.
+an operation is as a _resource that returns a subscription_.
 
 >💡Most of the time, you won't need to implement your own streams, but when you
 > do, a resource is the easiest way to do it.
@@ -351,20 +345,14 @@ an operation is as a _resource that provides a subscription_.
 Armed with resources, we can now implement our hypothetical `clicksOn` utility.
 
 ```javascript
-import { resource } from "effection"
+import { createSignal, ensure, resource } from "effection";
 
 export function clicksOn(button) {
-  return resource(function*(provide) {
+  return resource(function*() {
     let clicks = createSignal();
-    try {
-      button.addEventListener("click", clicks.send);
-
-      let subscription = yield* clicks;
-      yield* provide(subscription);
-
-    } finally {
-      button.removeEventListener("click", send);
-    }
+    button.addEventListener("click", clicks.send);
+    yield* ensure(() => button.removeEventListener("click", clicks.send));
+    return yield* clicks;
   });
 }
 ```
@@ -379,7 +367,7 @@ targets in the next section.
 
 [rx]: https://rxjs.dev
 [introduction]: ./introduction
-[resources]: ./docs/resources
+[resources]: ./resources
 [async-iterator]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/AsyncIterator
 [async-iteration-protocols]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols#the_async_iterator_and_async_iterable_protocols
 [asynchronous iterators]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for-await...of

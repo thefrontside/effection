@@ -2,11 +2,13 @@ import { describe, expect, it } from "./suite.ts";
 import {
   createChannel,
   each,
+  ensure,
   type Operation,
   resource,
   run,
   spawn,
   type Stream,
+  withResolvers,
 } from "../mod.ts";
 
 describe("each", () => {
@@ -112,25 +114,24 @@ describe("each", () => {
   });
 
   it("closes the stream after exiting from the loop", async () => {
+    let closed = withResolvers<void>();
     let state = { status: "pending" };
-    let stream: Stream<string, void> = resource(function* (provide) {
-      try {
-        state.status = "active";
-        yield* provide(yield* sequence("one", "two"));
-      } finally {
+    let stream: Stream<string, void> = resource(function* () {
+      state.status = "active";
+      yield* ensure(() => {
         state.status = "closed";
-      }
+        closed.resolve();
+      });
+      return yield* sequence("one", "two");
     });
 
     await run(function* () {
-      yield* spawn(function* () {
-        for (let _ of yield* each(stream)) {
-          expect(state.status).toEqual("active");
-          yield* each.next();
-        }
-
-        expect(state.status).toEqual("closed");
-      });
+      for (let _ of yield* each(stream)) {
+        expect(state.status).toEqual("active");
+        yield* each.next();
+      }
+      yield* closed.operation;
+      expect(state.status).toEqual("closed");
     });
   });
 });

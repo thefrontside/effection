@@ -1,8 +1,4 @@
-Effection 3.0 does not ship with a process library out of the box, but what it
-_does_ do is make writing resources so easy, that you can do it yourself.
-
-Operating system processes are a perfect candidate for modeling as a resource
-because they match [the resource criteria](./resources) which are:
+Operating system processes meet both [criteria for a resource](./resources).
 
 1. They are long running
 2. We want to be able to interact with them while they are running.
@@ -21,15 +17,14 @@ import { action, resource, spawn, createSignal, ensure } from "effection";
 import { spawn as spawnChild} from "node:child_process";
 
 export function useCommand(...args) {
-  return resource(function*(provide) {
+  return resource(function*() {
     // spawn the OS process
     let proc = spawnChild(...args);
 
     let stdout = createSignal();
     let stderr = createSignal();
 
-
-    // create a task that finishes the process finishes
+    // Keep the exit task alive until cleanup has waited for it.
     let exit = yield* spawn(function*() {
       // get the exit code
       let code = yield* action((resolve) => {
@@ -37,15 +32,15 @@ export function useCommand(...args) {
         return () => proc.off("exit", resolve);
       });
 
-      // close stdin, stdout
+      // close stdout and stderr
       stdout.close();
       stderr.close();
 
       // return the exitcode
       return code;
-    })
+    });
 
-    // connect stdin, stdout to signals
+    // connect stdout and stderr to signals
     proc.stdout.on("data", stdout.send);
     proc.stderr.on("data", stderr.send);
 
@@ -59,8 +54,7 @@ export function useCommand(...args) {
       yield* exit;
     });
 
-    // provide the resource handle
-    yield* provide({ exit, stdout, stderr });
+    return { exit, stdout, stderr };
   });
 }
 ```

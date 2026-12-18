@@ -225,16 +225,14 @@ describe("api", () => {
     });
 
     await run(function* () {
-      let nummer = yield* resource<{ num(): Operation<number> }>(
-        function* (provide) {
-          let scope = yield* useScope();
-          yield* provide({
-            *num() {
-              return yield* scope.run(() => api.operations.num(5));
-            },
-          });
-        },
-      );
+      let nummer = yield* resource(function* () {
+        let scope = yield* useScope();
+        return {
+          *num() {
+            return yield* scope.run(() => api.operations.num(5));
+          },
+        };
+      });
 
       yield* api.around({
         *num(args, next) {
@@ -254,23 +252,21 @@ describe("api", () => {
     });
 
     await run(function* () {
-      let tester = yield* resource<{ test(): Operation<string[]> }>(
-        function* (provide) {
-          let scope = yield* useScope();
-          yield* api.around({
-            *test(args, next) {
-              let [input] = args;
-              let output = yield* next(input.concat("child"));
-              return output.concat("/child");
-            },
-          });
-          yield* provide({
-            *test() {
-              return yield* scope.run(() => api.operations.test([]));
-            },
-          });
-        },
-      );
+      let tester = yield* resource(function* () {
+        let scope = yield* useScope();
+        yield* api.around({
+          *test(args, next) {
+            let [input] = args;
+            let output = yield* next(input.concat("child"));
+            return output.concat("/child");
+          },
+        });
+        return {
+          *test() {
+            return yield* scope.run(() => api.operations.test([]));
+          },
+        };
+      });
 
       yield* api.around({
         *test(args, next) {
@@ -305,23 +301,21 @@ describe("api", () => {
         },
       });
 
-      let tester = yield* resource<{ test(): Operation<string[]> }>(
-        function* (provide) {
-          let scope = yield* useScope();
-          yield* api.around({
-            *test(args, next) {
-              let [input] = args;
-              let output = yield* next(input.concat("child"));
-              return output.concat("/child");
-            },
-          });
-          yield* provide({
-            *test() {
-              return yield* scope.run(() => api.operations.test([]));
-            },
-          });
-        },
-      );
+      let tester = yield* resource(function* () {
+        let scope = yield* useScope();
+        yield* api.around({
+          *test(args, next) {
+            let [input] = args;
+            let output = yield* next(input.concat("child"));
+            return output.concat("/child");
+          },
+        });
+        return {
+          *test() {
+            return yield* scope.run(() => api.operations.test([]));
+          },
+        };
+      });
 
       yield* api.around({
         *test(args, next) {
@@ -350,7 +344,7 @@ describe("api", () => {
     });
 
     function sibling(label: string) {
-      return resource<{ test(): Operation<string[]> }>(function* (provide) {
+      return resource(function* () {
         let scope = yield* useScope();
         yield* api.around({
           *test(args, next) {
@@ -358,11 +352,11 @@ describe("api", () => {
             return (yield* next(input.concat(label))).concat(`/${label}`);
           },
         });
-        yield* provide({
+        return {
           *test() {
             return yield* scope.run(() => api.operations.test([]));
           },
-        });
+        };
       });
     }
 
@@ -384,7 +378,7 @@ describe("api", () => {
     });
 
     function layer(label: string) {
-      return resource<{ test(): Operation<string[]> }>(function* (provide) {
+      return resource(function* () {
         let scope = yield* useScope();
         yield* api.around({
           *test(args, next) {
@@ -392,11 +386,11 @@ describe("api", () => {
             return (yield* next(input.concat(label))).concat(`/${label}`);
           },
         });
-        yield* provide({
+        return {
           *test() {
             return yield* scope.run(() => api.operations.test([]));
           },
-        });
+        };
       });
     }
 
@@ -408,18 +402,15 @@ describe("api", () => {
         },
       });
 
-      let leaf = yield* resource<{ test(): Operation<string[]> }>(
-        function* (provide) {
-          yield* api.around({
-            *test(args, next) {
-              let [input] = args;
-              return (yield* next(input.concat("parent"))).concat("/parent");
-            },
-          });
-          let child = yield* layer("child");
-          yield* provide(child);
-        },
-      );
+      let leaf = yield* resource(function* () {
+        yield* api.around({
+          *test(args, next) {
+            let [input] = args;
+            return (yield* next(input.concat("parent"))).concat("/parent");
+          },
+        });
+        return yield* layer("child");
+      });
 
       expect(yield* leaf.test()).toEqual([
         "grand",

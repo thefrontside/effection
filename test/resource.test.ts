@@ -1,5 +1,6 @@
-import { describe, expect, it } from "./suite.ts";
+import { describe, expect, expectType, it } from "./suite.ts";
 import {
+  ensure,
   type Operation,
   resource,
   run,
@@ -7,6 +8,7 @@ import {
   spawn,
   suspend,
   until,
+  withResolvers,
 } from "../mod.ts";
 
 type State = { status: string };
@@ -35,13 +37,19 @@ describe("resource", () => {
     await expect(task).rejects.toHaveProperty("message", "moo");
   });
 
-  it("can catch an error in init", async () => {
+  it("finishes cleanup before the caller catches an initialization error", async () => {
+    let cleaned = false;
     let result = await run(function* () {
       try {
         yield* resource(function* () {
+          yield* ensure(function* () {
+            yield* sleep(0);
+            cleaned = true;
+          });
           throw new Error("moo");
         });
       } catch (error) {
+        expect(cleaned).toBe(true);
         return error;
       }
     });
@@ -51,12 +59,11 @@ describe("resource", () => {
 
   it("raises an error if an error occurs after init", async () => {
     let task = run(function* () {
-      yield* resource<void>(function* (provide) {
+      yield* resource(function* () {
         yield* spawn(function* () {
           yield* sleep(1);
           throw new Error("moo");
         });
-        yield* provide();
       });
       try {
         yield* suspend();
@@ -65,6 +72,28 @@ describe("resource", () => {
       }
     });
     await expect(task).rejects.toMatchObject({ message: "moo" });
+  });
+
+  it("does not catch sibling failures as initialization errors", async () => {
+    let error = new Error("sibling failed");
+    let task = run(function* () {
+      let started = withResolvers<void>();
+      yield* spawn(function* () {
+        yield* started.operation;
+        throw error;
+      });
+
+      try {
+        yield* resource(function* () {
+          started.resolve();
+          yield* suspend();
+        });
+      } catch (cause) {
+        return cause;
+      }
+    });
+
+    await expect(task).rejects.toBe(error);
   });
 
   it("terminates resource when task completes", async () => {
@@ -86,58 +115,66 @@ describe("resource", () => {
     expect(state.status).toEqual("pending");
   });
 
-  it("does not relinquish control when a resource initialized synchronously", async () => {
-    let sequence: number[] = [];
-
+  it("runs registered cleanup if halted during initialization", async () => {
+    let events: string[] = [];
     await run(function* () {
-      sequence.push(1);
-
+      let registered = withResolvers<void>();
       let task = yield* spawn(function* () {
-        sequence.push(4);
+        yield* resource(function* () {
+          yield* ensure(() => {
+            events.push("cleanup");
+          });
+          registered.resolve();
+          yield* suspend();
+        });
+        events.push("resumed");
       });
 
-      yield* resource<void>(function* (provide) {
-        sequence.push(2);
-        yield* provide();
-      });
-
-      sequence.push(3);
-
-      yield* task;
+      yield* registered.operation;
+      yield* task.halt();
     });
-
-    expect(sequence).toEqual([1, 2, 3, 4]);
+    expect(events).toEqual(["cleanup"]);
   });
 
-  it("is released in the reverse order from which it was acquired", async () => {
+  it("schedules initialization in order with other spawned tasks", async () => {
     let sequence: string[] = [];
 
     await run(function* () {
-      yield* resource<void>(function* (provide) {
-        try {
-          yield* provide();
-        } finally {
-          sequence.push("first start");
-          yield* sleep(5);
-          sequence.push("first done");
-        }
+      yield* spawn(function* () {
+        sequence.push("sibling");
       });
-      yield* resource<void>(function* (provide) {
-        try {
-          yield* provide();
-        } finally {
-          sequence.push("second start");
-          yield* sleep(10);
-          sequence.push("second done");
-        }
+
+      let value = yield* resource(function* () {
+        sequence.push("initialize");
+        return "ready";
       });
+      sequence.push(value);
     });
-    expect(sequence).toEqual([
-      "second start",
-      "second done",
-      "first start",
-      "first done",
-    ]);
+
+    expect(sequence).toEqual(["sibling", "initialize", "ready"]);
+  });
+
+  it("initializes afresh on each use and releases in reverse order", async () => {
+    let sequence: string[] = [];
+    let count = 0;
+    let operation = resource(function* () {
+      let id = ++count;
+      yield* ensure(function* () {
+        sequence.push(`start ${id}`);
+        yield* sleep(0);
+        sequence.push(`done ${id}`);
+      });
+      return id;
+    });
+
+    expectType<Operation<number>>(operation);
+    expect(count).toEqual(0);
+    await run(function* () {
+      expect(yield* operation).toEqual(1);
+      expect(yield* operation).toEqual(2);
+      expect(sequence).toEqual([]);
+    });
+    expect(sequence).toEqual(["start 2", "done 2", "start 1", "done 1"]);
   });
 
   // https://github.com/thefrontside/effection/issues/1153 — task.halt()
@@ -151,15 +188,14 @@ describe("resource", () => {
     let release = Promise.withResolvers<void>();
 
     let task = run(function* () {
-      yield* resource<string>(function* (provide) {
-        try {
-          yield* provide("resource");
-        } finally {
+      yield* resource(function* () {
+        yield* ensure(function* () {
           events.push("cleanup:entered");
           cleanupEntered.resolve();
           yield* until(release.promise);
           events.push("cleanup:after-block");
-        }
+        });
+        return "resource";
       });
       events.push("main:return");
     });
@@ -196,7 +232,7 @@ describe("resource", () => {
 });
 
 function createResource(container: State): Operation<State> {
-  return resource(function* (provide) {
+  return resource(function* () {
     yield* spawn(function* () {
       yield* sleep(5);
       container.status = "active";
@@ -204,10 +240,9 @@ function createResource(container: State): Operation<State> {
 
     yield* sleep(0);
 
-    try {
-      yield* provide(container);
-    } finally {
+    yield* ensure(() => {
       container.status = "finalized";
-    }
+    });
+    return container;
   });
 }

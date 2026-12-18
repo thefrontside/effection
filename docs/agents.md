@@ -222,33 +222,22 @@ const task = yield * op; // returns a TASK (Future) and starts it
 **Shape (ordering matters)**
 
 ```ts
-// synchronous teardown
-resource(function* (provide) {
-  try {
-    yield* provide(value);
-  } finally {
-    cleanup();
-  }
-});
-
-// asynchronous teardown — ensure(), never finally
-resource(function* (provide) {
-  yield* ensure(function* () {
-    yield* cleanup();
-  });
-
-  yield* provide(value);
+resource(function* () {
+  let value = yield* allocate();
+  yield* ensure(() => value.release());
+  return value;
 });
 ```
 
 **Rules**
 
-- Setup happens before `provide()`.
-- Synchronous cleanup must be in `finally` (or after `provide()` guarded by
-  `finally`) so it runs on return/error/halt.
-- Teardown can be asynchronous, but asynchronous teardown must go in `ensure()`.
-  Do not fire-and-forget cleanup.
-- You must not `yield*` inside a `finally`. See the rationale under `ensure()`.
+- `resource(create)` runs a zero-argument initializer in a child task. Return
+  the initialized value from `create`. The caller waits for that return value.
+- Register synchronous and asynchronous cleanup with `yield* ensure(...)` as
+  soon as you acquire the value. A `finally` in the initializer would run as
+  soon as it returns.
+- The child task stays alive after initialization. The caller's scope waits for
+  the task and its cleanup on return, error, or halt.
 
 ## `ensure()`
 
@@ -273,10 +262,9 @@ This is the defect fixed inside `scoped()` in #1185: `iter.return()` yielded the
 `iter.next()`. `scoped()` re-arms the unwind explicitly via `trap.exit()`.
 Ordinary user code has no way to do that.
 
-`ensure()` is not affected. It is implemented as a `resource()`, so its
-`finally` runs in its own task frame with nothing after it, and it is driven by
-scope destruction — which `createTask` wraps in `critical()`, making it
-non-interruptible.
+`ensure()` registers cleanup directly with the scope and its task group.
+Shutdown waits for that cleanup inside `critical()`, which protects it from
+interruption.
 
 **Gotchas**
 

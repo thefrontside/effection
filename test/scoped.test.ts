@@ -1,6 +1,7 @@
 import { box } from "../lib/box.ts";
 import {
   createContext,
+  ensure,
   resource,
   run,
   scoped,
@@ -77,13 +78,11 @@ describe("scoped", () => {
       run(function* () {
         let status = "pending";
         yield* scoped(function* () {
-          yield* resource<void>(function* (provide) {
-            try {
-              status = "open";
-              yield* provide();
-            } finally {
+          yield* resource(function* () {
+            status = "open";
+            yield* ensure(() => {
               status = "closed";
-            }
+            });
           });
           yield* sleep(0);
           expect(status).toEqual("open");
@@ -96,13 +95,11 @@ describe("scoped", () => {
         let status = "pending";
         try {
           yield* scoped(function* () {
-            yield* resource<void>(function* (provide) {
-              try {
-                status = "open";
-                yield* provide();
-              } finally {
+            yield* resource(function* () {
+              status = "open";
+              yield* ensure(() => {
                 status = "closed";
-              }
+              });
             });
             yield* sleep(0);
             expect(status).toEqual("open");
@@ -118,12 +115,11 @@ describe("scoped", () => {
       run(function* () {
         try {
           yield* scoped(function* () {
-            yield* resource<void>(function* (provide) {
+            yield* resource(function* () {
               yield* spawn(function* () {
                 yield* sleep(0);
                 throw new Error("boom!");
               });
-              yield* provide();
             });
 
             yield* suspend();

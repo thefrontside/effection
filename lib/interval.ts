@@ -1,3 +1,4 @@
+import { ensure } from "./ensure.ts";
 import { resource } from "./resource.ts";
 import { createSignal } from "./signal.ts";
 import type { Stream } from "./types.ts";
@@ -20,15 +21,10 @@ import type { Stream } from "./types.ts";
  * @since 3.6
  */
 export function interval(milliseconds: number): Stream<void, never> {
-  return resource(function* (provide) {
+  return resource(function* () {
     let signal = createSignal<void, never>();
-
     let id = setInterval(signal.send, milliseconds);
-
-    try {
-      yield* provide(yield* signal);
-    } finally {
-      clearInterval(id);
-    }
+    yield* ensure(() => clearInterval(id));
+    return yield* signal;
   });
 }

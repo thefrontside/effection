@@ -1,37 +1,35 @@
+import { box } from "./box.ts";
+import type { Result } from "./result.ts";
+import { spawn } from "./spawn.ts";
 import { suspend } from "./suspend.ts";
 import type { Operation } from "./types.ts";
-import { createTask } from "./task.ts";
-import type { ScopeInternal } from "./scope-internal.ts";
-import { trap } from "./trap.ts";
 import { withResolvers } from "./with-resolvers.ts";
-import { useScope } from "./scope.ts";
 
 /**
  * Define an Effection [resource](https://frontside.com/effection/docs/resources)
  *
- * Resources are a type of operation that passes a value back to its caller
- * while still allowing that operation to run in the background. It does this
- * by invoking the special `provide()` operation. The caller pauses until the
- * resource operation invokes `provide()` at which point the caller resumes with
- * passed value.
+ * Run `create` in a child task and resume the caller with its return value.
+ * The task stays alive until the caller's scope exits, along with any work
+ * started during initialization.
  *
- * `provide()` suspends the resource operation until the caller passes out of
- * scope.
+ * Register cleanup with {@link ensure} before returning the value. The scope
+ * waits for cleanup to finish on return, error, or halt.
  *
  * @example
  * ```javascript
+ * import { ensure, main, once, race, resource } from "effection";
+ *
  * function useWebSocket(url) {
- *   return resource(function*(provide) {
+ *   return resource(function*() {
  *     let socket = new WebSocket(url);
- *     yield* once(socket, 'open');
+ *     yield* ensure(() => socket.close());
  *
- *     yield* ensure(function*() {
- *       socket.close();
- *       yield* once(socket, 'close');
- *     });
- *
- *     yield* provide(socket);
- *   })
+ *     let event = yield* race([once(socket, "open"), once(socket, "error")]);
+ *     if (event.type === "error") {
+ *       throw new Error("WebSocket connection failed");
+ *     }
+ *     return socket;
+ *   });
  * }
  *
  * await main(function*() {
@@ -40,46 +38,29 @@ import { useScope } from "./scope.ts";
  * });
  * ```
  *
- * @param operation the operation defining the lifecycle of the resource
+ * @param create the operation function that initializes and returns the resource
  * @returns an operation yielding the resource
  * @since 3.0
  */
-export function resource<T>(
-  op: (provide: Provide<T>) => Operation<void>,
-): Operation<T> {
+export function resource<T>(create: () => Operation<T>): Operation<T> {
   return {
     *[Symbol.iterator]() {
-      let ready = withResolvers<T>();
+      let ready = withResolvers<Result<T>>();
 
-      function* provide(value: T): Operation<void> {
-        ready.resolve(value);
-        yield* suspend();
-      }
-
-      let caller = yield* useScope();
-
-      // establishing a control boundary lets us catch errors in
-      // resource initializer
-      return yield* trap<T>(function* () {
-        createTask<void>({
-          owner: caller as ScopeInternal,
-          operation: () => op(provide),
-          prioritize: true,
-        });
-
-        return yield* ready.operation;
+      let task = yield* spawn(function* () {
+        let result = yield* box(create);
+        ready.resolve(result);
+        if (result.ok) {
+          yield* suspend();
+        }
       });
+
+      let result = yield* ready.operation;
+      if (!result.ok) {
+        yield* task;
+        throw result.cause;
+      }
+      return result.value;
     },
   };
-}
-
-/**
- * @since 3.0
- */
-export interface Provide<T> {
-  /**
-   * Provide `value` to the calling operation as a resource.
-   * @returns an operation that suspends the resource operation until the caller is completed.
-   */
-  (value: T): Operation<void>;
 }

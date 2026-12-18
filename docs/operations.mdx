@@ -129,10 +129,10 @@ await main(function*() {
 });
 ```
 
-There is no limit to the number of operations that can be nested within
-each other, and in fact, composition is so core to how operations work that
-_every operation in Effection eventually boils down to a combination of
-just two primitive operations_: `action()` and `resource()`.
+You can nest operations as deeply as you need. Even built-in operations
+compose this way. For example, [`resource()`](./resources) uses `spawn()`
+to run its initializer and `suspend()` to keep the child task alive after
+the initializer returns.
 
 ## Cleanup
 

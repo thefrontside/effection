@@ -217,11 +217,10 @@ interface Tester {
 }
 
 const useTester = (state: Tester) =>
-  resource<Tester>(function* (provide) {
-    try {
-      state.status = "open";
-      yield* provide(state);
-    } finally {
+  resource(function* () {
+    state.status = "open";
+    yield* ensure(() => {
       state.status = "closed";
-    }
+    });
+    return state;
   });

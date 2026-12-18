@@ -1,9 +1,9 @@
-import type { Stream, Subscription } from "./types.ts";
+import type { Context, Stream } from "./types.ts";
 
 import { createQueue, type Queue } from "./queue.ts";
+import { ensure } from "./ensure.ts";
 import { resource } from "./resource.ts";
 import { createContext } from "./context.ts";
-import type { Context } from "./types.ts";
 
 /**
  * Convert plain JavaScript function calls into a {@link Stream} that can
@@ -14,23 +14,20 @@ import type { Context } from "./types.ts";
  *
  * @example
  * ```typescript
- * import { createSignal, each } from "effection";
+ * import { createSignal, each, ensure } from "effection";
  *
- * export function* logClicks(function*(button) {
+ * export function* logClicks(button: HTMLButtonElement) {
  *   let clicks = createSignal<MouseEvent>();
  *
  *   button.addEventListener("click", clicks.send);
+ *   yield* ensure(() => button.removeEventListener("click", clicks.send));
  *
- *   try {
- *     for (let click of yield* each(clicks)) {
- *       console.log(`click:`, click);
- *       yield* each.next();
- *     }
- *   } finally {
- *     button.removeEventListener("click", clicks.send);
+ *   for (let click of yield* each(clicks)) {
+ *     console.log("click", click);
+ *     yield* each.next();
  *   }
- * })
- * ````
+ * }
+ * ```
  *
  * @typeParam T - type of each event sent by this signal
  * @typeParam TClose - type of the final event sent by this signal
@@ -98,16 +95,14 @@ export const SignalQueueFactory: Context<typeof createQueue> = createContext(
  * @example
  * ```javascript
  * function* logClicks(button) {
- *   let clicks = createSignal<MouseEvent>();
- *   try {
- *     button.addEventListener("click", clicks.send);
+ *   let clicks = createSignal();
+ *   button.addEventListener("click", clicks.send);
+ *   yield* ensure(() => button.removeEventListener("click", clicks.send));
  *
- *     for (let click of yield* each(clicks)) {
- *       console.log("click", click);
- *     }
- *    } finally {
- *      button.removeEventListener("click", clicks.send);
- *    }
+ *   for (let click of yield* each(clicks)) {
+ *     console.log("click", click);
+ *     yield* each.next();
+ *   }
  * }
  * ```
  *
@@ -119,16 +114,15 @@ export const SignalQueueFactory: Context<typeof createQueue> = createContext(
 export function createSignal<T, TClose = never>(): Signal<T, TClose> {
   let subscribers = new Set<Queue<T, TClose>>();
 
-  let subscribe = resource<Subscription<T, TClose>>(function* (provide) {
+  let subscribe = resource(function* () {
     let newQueue = yield* SignalQueueFactory.expect();
     let queue = newQueue<T, TClose>();
     subscribers.add(queue);
 
-    try {
-      yield* provide({ next: queue.next });
-    } finally {
+    yield* ensure(() => {
       subscribers.delete(queue);
-    }
+    });
+    return { next: queue.next };
   });
 
   function send(value: T) {

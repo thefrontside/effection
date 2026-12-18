@@ -1,7 +1,8 @@
 // deno-lint-ignore-file no-explicit-any ban-types
+import { ensure } from "./ensure.ts";
 import { createSignal } from "./signal.ts";
 import { resource } from "./resource.ts";
-import type { Operation, Stream, Subscription, Yielded } from "./types.ts";
+import type { Operation, Stream, Yielded } from "./types.ts";
 import { withResolvers } from "./with-resolvers.ts";
 
 type FN = (...any: any[]) => any;
@@ -85,19 +86,12 @@ export function on<
   T extends EventTarget,
   K extends EventList<T> | (string & {}),
 >(target: T, name: K): Stream<EventTypeFromEventTarget<T, K>, never> {
-  return resource(function* (provide) {
-    let signal = createSignal<Event>();
+  return resource(function* () {
+    let signal = createSignal<EventTypeFromEventTarget<T, K>>();
 
     target.addEventListener(name, signal.send);
+    yield* ensure(() => target.removeEventListener(name, signal.send));
 
-    try {
-      yield* provide(
-        yield* signal as Operation<
-          Subscription<EventTypeFromEventTarget<T, K>, never>
-        >,
-      );
-    } finally {
-      target.removeEventListener(name, signal.send);
-    }
+    return yield* signal;
   });
 }

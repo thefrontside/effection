@@ -6,7 +6,7 @@ export { expectType } from "ts-expect";
 export { expect };
 
 import type { Operation, Stream } from "../lib/types.ts";
-import { resource, sleep, spawn, stream, until } from "../mod.ts";
+import { ensure, resource, sleep, spawn, stream, until } from "../mod.ts";
 
 export function* createNumber(value: number): Operation<number> {
   yield* sleep(1);
@@ -39,13 +39,13 @@ export function asyncResource(
   value: string,
   status: { status: string },
 ): Operation<string> {
-  return resource(function* AsyncResource(provide) {
+  return resource(function* AsyncResource() {
     yield* spawn(function* () {
       yield* sleep(duration + 10);
       status.status = "active";
     });
     yield* sleep(duration);
-    yield* provide(value);
+    return value;
   });
 }
 
@@ -104,7 +104,7 @@ export function x(
   args: string[] = [],
   options?: Partial<Options>,
 ): Operation<TinyProcess> {
-  return resource(function* (provide) {
+  return resource(function* () {
     let tinyexec = $x(cmd, args, { ...options });
 
     let promise: Promise<Output> = tinyexec as unknown as Promise<Output>;
@@ -137,10 +137,7 @@ export function x(
       },
     };
 
-    try {
-      yield* provide(tinyproc);
-    } finally {
-      yield* tinyproc.kill();
-    }
+    yield* ensure(() => tinyproc.kill());
+    return tinyproc;
   });
 }

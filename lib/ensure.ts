@@ -1,5 +1,7 @@
 import type { Operation } from "./types.ts";
 import { resource } from "./resource.ts";
+import { useScope } from "./scope.ts";
+import type { ScopeInternal } from "./scope-internal.ts";
 
 /**
  * Run the given function or operation when the current operation
@@ -43,14 +45,13 @@ import { resource } from "./resource.ts";
  * @since 3.0
  */
 export function ensure(fn: () => Operation<unknown> | void): Operation<void> {
-  return resource(function* (provide) {
-    try {
-      yield* provide();
-    } finally {
+  return resource(function* () {
+    let scope = (yield* useScope()) as ScopeInternal;
+    scope.ensure(function* () {
       let result = fn();
       if (result && typeof result[Symbol.iterator] === "function") {
         yield* result;
       }
-    }
+    });
   });
 }

@@ -1,4 +1,5 @@
 import type { Operation } from "./types.ts";
+import { ensure } from "./ensure.ts";
 import { resource } from "./resource.ts";
 
 /**
@@ -34,12 +35,9 @@ import { resource } from "./resource.ts";
  * @since 3.0
  */
 export function useAbortSignal(): Operation<AbortSignal> {
-  return resource(function* (provide) {
+  return resource(function* () {
     let controller = new AbortController();
-    try {
-      yield* provide(controller.signal);
-    } finally {
-      controller.abort();
-    }
+    yield* ensure(() => controller.abort());
+    return controller.signal;
   });
 }
